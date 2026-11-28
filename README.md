@@ -50,6 +50,14 @@ kubectl -n gerenciador-gastos-prod create secret generic gerenciador-gastos-db \
 
 > A senha só é gravada no Postgres na primeira inicialização do volume. Para trocá-la depois, altere-a no banco (`ALTER USER`) e no Secret.
 
+Identidade (fora do git, porque tem e-mails). O usuário vem do `tailscale serve`; `DONO_DADOS_LEGADOS` é o login que fica com os gastos criados antes da separação por usuário e `USUARIOS_PERMITIDOS` (opcional, separado por vírgula) limita quem entra:
+
+```bash
+kubectl -n gerenciador-gastos-prod create secret generic gastos-api-identidade   --from-literal=DONO_DADOS_LEGADOS='<seu-login-do-tailscale>'   --from-literal=USUARIOS_PERMITIDOS='<seu-login>,<login-da-sua-mae>'
+```
+
+> Sem esse Secret o pod da API não sobe (fica em `CreateContainerConfigError`), de propósito: assim o primeiro login nunca acontece sem o dono dos dados antigos definido.
+
 Aplicação do Argo CD:
 
 ```bash

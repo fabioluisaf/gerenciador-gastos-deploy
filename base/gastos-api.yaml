@@ -48,6 +48,9 @@ spec:
           envFrom:
             - configMapRef:
                 name: gastos-api-config
+            # Quem é o dono dos dados antigos e quem pode entrar (criado manualmente, fora do git)
+            - secretRef:
+                name: gastos-api-identidade
           env:
             - name: PORTA_APP
               value: "8080"
