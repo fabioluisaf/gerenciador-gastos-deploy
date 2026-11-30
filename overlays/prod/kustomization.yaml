@@ -9,7 +9,7 @@ images:
   - name: ghcr.io/fabioluisaf/gerenciador-gastos-api
     newTag: 2.3.1
   - name: ghcr.io/fabioluisaf/gerenciador-gastos-web
-    newTag: 2.5.1
+    newTag: 2.5.2
 configMapGenerator:
   - name: gastos-api-config
     literals:
