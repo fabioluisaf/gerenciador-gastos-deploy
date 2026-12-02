@@ -1,15 +1,16 @@
-# PostgreSQL com volume persistente.
-# Credenciais no Secret "gerenciador-gastos-db" (criado manualmente, fora do git).
+# PostgreSQL compartilhado pelos apps do Fab.io, com volume persistente.
+# Cada app tem o próprio database e o próprio usuário (veja o README).
+# Credenciais do administrador no Secret "postgres-admin" (criado manualmente, fora do git).
 apiVersion: v1
 kind: Service
 metadata:
-  name: db
+  name: postgres
   labels:
-    app.kubernetes.io/name: db
+    app.kubernetes.io/name: postgres
 spec:
   clusterIP: None
   selector:
-    app.kubernetes.io/name: db
+    app.kubernetes.io/name: postgres
   ports:
     - name: postgres
       port: 5432
@@ -17,46 +18,41 @@ spec:
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
-  name: db
+  name: postgres
   labels:
-    app.kubernetes.io/name: db
+    app.kubernetes.io/name: postgres
 spec:
-  serviceName: db
+  serviceName: postgres
   replicas: 1
   selector:
     matchLabels:
-      app.kubernetes.io/name: db
+      app.kubernetes.io/name: postgres
   template:
     metadata:
       labels:
-        app.kubernetes.io/name: db
+        app.kubernetes.io/name: postgres
     spec:
       automountServiceAccountToken: false
       containers:
         - name: postgres
           image: postgres:18-alpine
           env:
-            - name: POSTGRES_DB
-              valueFrom:
-                configMapKeyRef:
-                  name: banco
-                  key: DB_NOME
             - name: POSTGRES_USER
               valueFrom:
                 secretKeyRef:
-                  name: gerenciador-gastos-db
-                  key: DB_USERNAME
+                  name: postgres-admin
+                  key: POSTGRES_USER
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: gerenciador-gastos-db
-                  key: DB_PASSWORD
+                  name: postgres-admin
+                  key: POSTGRES_PASSWORD
           ports:
             - name: postgres
               containerPort: 5432
           readinessProbe:
             exec:
-              command: ["sh", "-c", 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"']
+              command: ["sh", "-c", 'pg_isready -U "$POSTGRES_USER"']
             periodSeconds: 5
           resources:
             requests:
@@ -76,4 +72,4 @@ spec:
         accessModes: ["ReadWriteOnce"]
         resources:
           requests:
-            storage: 1Gi
+            storage: 2Gi

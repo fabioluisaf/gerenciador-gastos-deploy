@@ -3,15 +3,14 @@ kind: Kustomization
 
 labels:
   - pairs:
-      app.kubernetes.io/part-of: gerenciador-gastos
+      app.kubernetes.io/part-of: fab-io
 
 resources:
-  - db.yaml
+  - postgres.yaml
   - gastos-api.yaml
   - web.yaml
 
 configMapGenerator:
-  - name: banco
+  - name: gastos-api-banco
     literals:
-      - DB_NOME=gerenciador_gastos
-      - DB_URL=jdbc:postgresql://db:5432/gerenciador_gastos
+      - DB_URL=jdbc:postgresql://postgres:5432/gastos

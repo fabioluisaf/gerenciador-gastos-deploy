@@ -2,7 +2,7 @@
 # As tags das imagens e o versao-api.env são atualizados pelo workflow "Release".
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-namespace: gerenciador-gastos-prod
+namespace: fab-io-prod
 resources:
   - ../../base
 images:

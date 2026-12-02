@@ -34,7 +34,7 @@ spec:
       initContainers:
         - name: aguardar-banco
           image: postgres:18-alpine
-          command: ["sh", "-c", "until pg_isready -h db -p 5432; do echo 'aguardando banco...'; sleep 2; done"]
+          command: ["sh", "-c", "until pg_isready -h postgres -p 5432; do echo 'aguardando banco...'; sleep 2; done"]
           resources:
             requests:
               cpu: 10m
@@ -60,17 +60,17 @@ spec:
             - name: DB_URL
               valueFrom:
                 configMapKeyRef:
-                  name: banco
+                  name: gastos-api-banco
                   key: DB_URL
             - name: DB_USERNAME
               valueFrom:
                 secretKeyRef:
-                  name: gerenciador-gastos-db
+                  name: gastos-api-db
                   key: DB_USERNAME
             - name: DB_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: gerenciador-gastos-db
+                  name: gastos-api-db
                   key: DB_PASSWORD
           ports:
             - name: http

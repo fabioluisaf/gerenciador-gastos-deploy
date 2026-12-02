@@ -1,9 +1,9 @@
 # gerenciador-gastos-deploy
 
-Manifests Kubernetes do ambiente de **produção** do gerenciador de gastos, aplicados pelo **Argo CD** (GitOps).
+Manifests Kubernetes do ambiente de **produção** do Fab.io (a central de apps e o gerenciador de gastos), aplicados pelo **Argo CD** (GitOps).
 Este repositório não é editado na mão no dia a dia: quem altera as tags das imagens é o workflow **Release** dos repositórios de código.
 
-- Namespace: `gerenciador-gastos-prod`
+- Namespace: `fab-io-prod`
 - Endereço: http://localhost:8082
 - Perfil Spring: `prod`
 
@@ -24,7 +24,7 @@ Rodar a Release em uma tag antiga faz rollback para aquela versão.
 ## Estrutura
 
 ```
-base/              db (PostgreSQL), gastos-api (Spring Boot), web (nginx + Angular)
+base/              postgres (compartilhado), gastos-api (Spring Boot), web (nginx + Angular)
 overlays/prod/     namespace, tags das imagens, perfil prod, porta 8082
 argocd/            Application do Argo CD (aplicada uma única vez)
 ```
@@ -40,20 +40,34 @@ argocd/            Application do Argo CD (aplicada uma única vez)
 
 ### 2. Cluster
 
-Credenciais do banco (fora do git):
+Administrador do Postgres (fora do git):
 
 ```bash
-kubectl create namespace gerenciador-gastos-prod
-kubectl -n gerenciador-gastos-prod create secret generic gerenciador-gastos-db \
-  --from-literal=DB_USERNAME=postgres --from-literal=DB_PASSWORD='<senha>'
+kubectl create namespace fab-io-prod
+kubectl -n fab-io-prod create secret generic postgres-admin \
+  --from-literal=POSTGRES_USER=postgres --from-literal=POSTGRES_PASSWORD='<senha>'
 ```
 
 > A senha só é gravada no Postgres na primeira inicialização do volume. Para trocá-la depois, altere-a no banco (`ALTER USER`) e no Secret.
 
+Cada app tem o próprio database e o próprio usuário no Postgres compartilhado. Para o gastos:
+
+```bash
+kubectl -n fab-io-prod create secret generic gastos-api-db \
+  --from-literal=DB_USERNAME=gastos --from-literal=DB_PASSWORD='<senha-do-gastos>'
+kubectl -n fab-io-prod exec -it postgres-0 -- psql -U postgres \
+  -c "CREATE ROLE gastos LOGIN PASSWORD '<senha-do-gastos>'" \
+  -c "CREATE DATABASE gastos OWNER gastos"
+```
+
+> Um app novo segue o mesmo modelo: Secret `<app>-api-db`, `CREATE ROLE <app>` e `CREATE DATABASE <app> OWNER <app>`. Um app não enxerga o database do outro.
+
 Identidade (fora do git, porque tem e-mails). O usuário vem do `tailscale serve`; `DONO_DADOS_LEGADOS` é o login que fica com os gastos criados antes da separação por usuário e `USUARIOS_PERMITIDOS` (opcional, separado por vírgula) limita quem entra:
 
 ```bash
-kubectl -n gerenciador-gastos-prod create secret generic gastos-api-identidade   --from-literal=DONO_DADOS_LEGADOS='<seu-login-do-tailscale>'   --from-literal=USUARIOS_PERMITIDOS='<seu-login>,<login-da-sua-mae>'
+kubectl -n fab-io-prod create secret generic gastos-api-identidade \
+  --from-literal=DONO_DADOS_LEGADOS='<seu-login-do-tailscale>' \
+  --from-literal=USUARIOS_PERMITIDOS='<seu-login>,<login-da-sua-mae>'
 ```
 
 > Sem esse Secret o pod da API não sobe (fica em `CreateContainerConfigError`), de propósito: assim o primeiro login nunca acontece sem o dono dos dados antigos definido.
@@ -75,12 +89,18 @@ kubectl apply -f argocd/
 
 - Logs: abra a aplicação, clique no pod e vá na aba **Logs**.
 - O Argo CD consulta este repositório a cada ~3 minutos; para aplicar na hora, clique em **Refresh**.
-- Rollback: **History and rollback** na aplicação, ou reverta o commit de release neste repositório.
+- Rollback: rode a Release numa tag anterior. O **History and rollback** do Argo CD não funciona com o sync automático ligado.
 
 ## Acesso ao banco
 
 ```bash
-kubectl -n gerenciador-gastos-prod port-forward svc/db 5434:5432
+kubectl -n fab-io-prod port-forward svc/postgres 5434:5432
 ```
 
-Conecte em `localhost:5434` com o usuário e a senha do Secret.
+Conecte em `localhost:5434` com o usuário do app (database `gastos`, usuário `gastos`) ou com o administrador do Secret `postgres-admin`.
+
+Backup do gastos:
+
+```bash
+kubectl -n fab-io-prod exec postgres-0 -- pg_dump -U postgres -d gastos > gastos-AAAA-MM-DD.sql
+```

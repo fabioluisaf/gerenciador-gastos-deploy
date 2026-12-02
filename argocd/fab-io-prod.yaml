@@ -1,7 +1,7 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: gerenciador-gastos-prod
+  name: fab-io-prod
   namespace: argocd
 spec:
   project: default
@@ -11,7 +11,7 @@ spec:
     path: overlays/prod
   destination:
     server: https://kubernetes.default.svc
-    namespace: gerenciador-gastos-prod
+    namespace: fab-io-prod
   syncPolicy:
     automated:
       prune: true
