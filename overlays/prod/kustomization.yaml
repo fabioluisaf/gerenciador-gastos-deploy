@@ -8,6 +8,8 @@ resources:
 images:
   - name: ghcr.io/fabioluisaf/gerenciador-gastos-api
     newTag: 2.7.2
+  - name: ghcr.io/fabioluisaf/alongamentos-api
+    newTag: 1.0.0
   - name: ghcr.io/fabioluisaf/gerenciador-gastos-web
     newTag: 2.13.0
 configMapGenerator:
@@ -16,6 +18,11 @@ configMapGenerator:
       - SPRING_PROFILES_ACTIVE=prod
     envs:
       - versao-api.env
+  - name: alongamentos-api-config
+    literals:
+      - SPRING_PROFILES_ACTIVE=prod
+    envs:
+      - versao-alongamentos-api.env
 patches:
   - target:
       kind: Service

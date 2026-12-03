@@ -38,6 +38,8 @@ spec:
           env:
             - name: BACKEND_URL
               value: http://gastos-api:8080
+            - name: ALONGAMENTOS_URL
+              value: http://alongamentos-api:8080
           ports:
             - name: http
               containerPort: 8080

@@ -1,6 +1,6 @@
 # gerenciador-gastos-deploy
 
-Manifests Kubernetes do ambiente de **produção** do Fab.io (a central de apps e o gerenciador de gastos), aplicados pelo **Argo CD** (GitOps).
+Manifests Kubernetes do ambiente de **produção** do Fab.io (a central de apps, o gerenciador de gastos e os alongamentos), aplicados pelo **Argo CD** (GitOps).
 Este repositório não é editado na mão no dia a dia: quem altera as tags das imagens é o workflow **Release** dos repositórios de código.
 
 - Namespace: `fab-io-prod`
@@ -18,13 +18,13 @@ Release  (manual, na tag X.Y.Z)  ->  commit neste repositório + GitHub Release 
 Argo CD                          ->  detecta o commit e atualiza o namespace
 ```
 
-Rode a Pipeline e a Release separadamente em cada repositório (backend e frontend).
+Rode a Pipeline e a Release separadamente em cada repositório (backends e frontend).
 Rodar a Release em uma tag antiga faz rollback para aquela versão.
 
 ## Estrutura
 
 ```
-base/              postgres (compartilhado), gastos-api (Spring Boot), web (nginx + Angular)
+base/              postgres (compartilhado), gastos-api e alongamentos-api (Spring Boot), web (nginx + Angular)
 overlays/prod/     namespace, tags das imagens, perfil prod, porta 8082
 argocd/            Application do Argo CD (aplicada uma única vez)
 ```
@@ -34,7 +34,7 @@ argocd/            Application do Argo CD (aplicada uma única vez)
 ### 1. GitHub
 
 1. Crie um **fine-grained personal access token** com acesso apenas ao repositório `gerenciador-gastos-deploy` e a permissão **Contents** com acesso **Read and write**.
-2. Nos repositórios `gerenciador-gastos` e `fab-io-frontend-angular`, crie o secret `DEPLOY_TOKEN` com esse token (*Settings > Secrets and variables > Actions*).
+2. Nos repositórios `gerenciador-gastos`, `alongamentos-backend` e `fab-io-frontend-angular`, crie o secret `DEPLOY_TOKEN` com esse token (*Settings > Secrets and variables > Actions*).
 3. Depois da primeira Pipeline de cada repositório, deixe os pacotes públicos no GHCR (*perfil > Packages > pacote > Package settings > Change visibility*), para o cluster baixar as imagens sem credencial.
 4. (Opcional) Em *Settings > Environments > prod* do backend e do frontend, adicione você como *required reviewer* para exigir aprovação antes de cada release.
 
@@ -71,6 +71,22 @@ kubectl -n fab-io-prod create secret generic gastos-api-identidade \
 ```
 
 > Sem esse Secret o pod da API não sobe (fica em `CreateContainerConfigError`), de propósito: assim o primeiro login nunca acontece sem o dono dos dados antigos definido.
+
+Alongamentos: database e usuário `alongamentos` no mesmo modelo (Secret `alongamentos-api-db`) e a identidade só com quem pode entrar:
+
+```bash
+kubectl -n fab-io-prod create secret generic alongamentos-api-identidade   --from-literal=USUARIOS_PERMITIDOS='<seu-login>'
+```
+
+As fotos dos alongamentos não ficam no git (licença do RepDB). Ficam no volume `alongamentos-imagens`; para enviar ou atualizar, com o pod no ar:
+
+```bash
+POD=$(kubectl -n fab-io-prod get pod -l app.kubernetes.io/name=alongamentos-api -o name | cut -d/ -f2)
+kubectl -n fab-io-prod cp <alongamentos-backend>/fotos-locais/imagens/. $POD:/imagens
+kubectl -n fab-io-prod rollout restart deployment alongamentos-api
+```
+
+> Trocar a foto de um alongamento que já existe não chega a quem já abriu o app (cache de 7 dias no navegador e 30 no service worker).
 
 Aplicação do Argo CD:
 

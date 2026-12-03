@@ -8,9 +8,13 @@ labels:
 resources:
   - postgres.yaml
   - gastos-api.yaml
+  - alongamentos-api.yaml
   - web.yaml
 
 configMapGenerator:
   - name: gastos-api-banco
     literals:
       - DB_URL=jdbc:postgresql://postgres:5432/gastos
+  - name: alongamentos-api-banco
+    literals:
+      - DB_URL=jdbc:postgresql://postgres:5432/alongamentos

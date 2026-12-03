@@ -1,0 +1,125 @@
+# Backend do app de alongamentos. Acessado apenas de dentro do cluster (o frontend encaminha /api/alongamentos).
+apiVersion: v1
+kind: Service
+metadata:
+  name: alongamentos-api
+  labels:
+    app.kubernetes.io/name: alongamentos-api
+spec:
+  selector:
+    app.kubernetes.io/name: alongamentos-api
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+# Fotos dos alongamentos. Não ficam no git (licença do RepDB): são copiadas manualmente
+# de alongamentos-backend/fotos-locais/imagens com kubectl cp (ver README).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: alongamentos-imagens
+  labels:
+    app.kubernetes.io/name: alongamentos-api
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 100Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alongamentos-api
+  labels:
+    app.kubernetes.io/name: alongamentos-api
+spec:
+  replicas: 1
+  # O volume das fotos é ReadWriteOnce: o pod antigo sai antes do novo subir
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: alongamentos-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: alongamentos-api
+    spec:
+      automountServiceAccountToken: false
+      # Aguarda o banco aceitar conexões antes de subir a API
+      initContainers:
+        - name: aguardar-banco
+          image: postgres:18-alpine
+          command: ["sh", "-c", "until pg_isready -h postgres -p 5432; do echo 'aguardando banco...'; sleep 2; done"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+      containers:
+        - name: alongamentos-api
+          image: ghcr.io/fabioluisaf/alongamentos-api
+          # Perfil do Spring e versão exibida pela API (definidos em cada overlay)
+          envFrom:
+            - configMapRef:
+                name: alongamentos-api-config
+            # Quem pode entrar (criado manualmente, fora do git)
+            - secretRef:
+                name: alongamentos-api-identidade
+          env:
+            - name: PORTA_APP
+              value: "8080"
+            - name: IMAGENS_DIRETORIO
+              value: /imagens
+            # -XX:-UseBASE64Intrinsics: mitigacao do Java4Shell (CVE-2026-114938)
+            - name: JAVA_OPTS
+              value: "-XX:MaxRAMPercentage=75 -XX:-UseBASE64Intrinsics"
+            - name: DB_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: alongamentos-api-banco
+                  key: DB_URL
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: alongamentos-api-db
+                  key: DB_USERNAME
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: alongamentos-api-db
+                  key: DB_PASSWORD
+          volumeMounts:
+            - name: imagens
+              mountPath: /imagens
+          ports:
+            - name: http
+              containerPort: 8080
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 320Mi
+              ephemeral-storage: 64Mi
+            limits:
+              memory: 640Mi
+              ephemeral-storage: 256Mi
+      volumes:
+        - name: imagens
+          persistentVolumeClaim:
+            claimName: alongamentos-imagens
