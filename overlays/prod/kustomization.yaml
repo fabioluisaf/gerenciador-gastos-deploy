@@ -7,7 +7,7 @@ resources:
   - ../../base
 images:
   - name: ghcr.io/fabioluisaf/gerenciador-gastos-api
-    newTag: 2.8.0
+    newTag: 2.8.1
   - name: ghcr.io/fabioluisaf/alongamentos-api
     newTag: 1.2.1
   - name: ghcr.io/fabioluisaf/gerenciador-gastos-web
